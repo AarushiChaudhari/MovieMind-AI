@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Movie Review Analysis System</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════
+     AUTH SCREEN
+══════════════════════════════════════════════════════════════ -->
+<div id="authScreen" class="screen active">
+  <div class="auth-bg">
+    <div class="auth-left">
+      <div class="auth-brand">
+        <span class="brand-icon">🎬</span>
+        <h1>Movie Review<br/>Analyzer</h1>
+        <p>AI-powered sentiment, sarcasm &amp; toxicity detection using CNN &amp; BiLSTM models</p>
+      </div>
+      <div class="auth-features">
+        <div class="feat"><span>🧠</span><span>CNN &amp; RNN model comparison</span></div>
+        <div class="feat"><span>😊</span><span>Sentiment analysis</span></div>
+        <div class="feat"><span>🙃</span><span>Sarcasm detection</span></div>
+        <div class="feat"><span>🚨</span><span>Toxic comment detection</span></div>
+        <div class="feat"><span>🎥</span><span>Video review support</span></div>
+        <div class="feat"><span>🎬</span><span>Smart movie recommendations</span></div>
+      </div>
+    </div>
+    <div class="auth-right">
+      <div class="auth-box">
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="tabLogin"  onclick="switchAuthTab('login')">Login</button>
+          <button class="auth-tab"        id="tabSignup" onclick="switchAuthTab('signup')">Sign Up</button>
+        </div>
+
+        <form id="loginForm" class="auth-form active" onsubmit="handleLogin(event)">
+          <h2>Welcome back</h2>
+          <p class="form-sub">Sign in to your account</p>
+          <div class="field">
+            <label>Username</label>
+            <div class="input-wrap"><span class="iicon">👤</span>
+              <input type="text" id="loginUser" placeholder="Enter your username" required />
+            </div>
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <div class="input-wrap"><span class="iicon">🔒</span>
+              <input type="password" id="loginPass" placeholder="Enter your password" required />
+            </div>
+          </div>
+          <div id="loginError" class="form-error hidden"></div>
+          <button type="submit" class="btn-auth" id="loginBtn">Login</button>
+          <p class="switch-hint">No account? <a onclick="switchAuthTab('signup')">Sign up free</a></p>
+        </form>
+
+        <form id="signupForm" class="auth-form" onsubmit="handleSignup(event)">
+          <h2>Create account</h2>
+          <p class="form-sub">Join to start reviewing movies</p>
+          <div class="field">
+            <label>Username</label>
+            <div class="input-wrap"><span class="iicon">👤</span>
+              <input type="text" id="signupUser" placeholder="Choose a username (min 3 chars)" required />
+            </div>
+          </div>
+          <div class="field">
+            <label>Email <span class="opt">(optional)</span></label>
+            <div class="input-wrap"><span class="iicon">✉️</span>
+              <input type="email" id="signupEmail" placeholder="your@email.com" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <div class="input-wrap"><span class="iicon">🔒</span>
+              <input type="password" id="signupPass" placeholder="Min 6 characters" required />
+            </div>
+          </div>
+          <div id="signupError"   class="form-error   hidden"></div>
+          <div id="signupSuccess" class="form-success hidden"></div>
+          <button type="submit" class="btn-auth" id="signupBtn">Create Account</button>
+          <p class="switch-hint">Already have an account? <a onclick="switchAuthTab('login')">Login</a></p>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════════════════════════════ -->
+<div id="appScreen" class="screen">
+
+  <!-- Top Nav -->
+  <nav class="topnav">
+    <div class="nav-brand"><span>🎬</span> Movie Review Analyzer</div>
+    <div class="nav-center">
+      <div class="nav-search">
+        <span>🔍</span>
+        <input type="text" id="movieSearch" placeholder="Search movies by title or genre…" oninput="searchMovies()" />
+      </div>
+    </div>
+    <div class="nav-right">
+      <div class="model-pill">
+        <span class="pill-label">Model</span>
+        <span class="pill-val" id="modelName">—</span>
+        <span class="pill-sep">|</span>
+        <span class="pill-label">Accuracy</span>
+        <span class="pill-val" id="modelAccuracy">—</span>
+      </div>
+      <div class="nav-user">
+        <div class="avatar" id="userAvatar">?</div>
+        <span id="headerUsername">—</span>
+      </div>
+      <button class="btn-logout" onclick="logout()">↩ Logout</button>
+    </div>
+  </nav>
+
+  <!-- App Body: sidebar + content -->
+  <div class="app-body">
+
+    <!-- ── LEFT SIDEBAR: Movie Browser ─────────────────────── -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h3>🎬 Movies</h3>
+        <span class="movie-count" id="movieCount">0</span>
+      </div>
+
+      <!-- Genre filter pills -->
+      <div class="genre-pills" id="genrePills"></div>
+
+      <!-- Movie list -->
+      <div class="movie-list" id="movieList"></div>
+    </aside>
+
+    <!-- ── MAIN CONTENT ─────────────────────────────────────── -->
+    <div class="content">
+
+      <!-- Selected movie banner -->
+      <div id="selectedBanner" class="selected-banner hidden">
+        <div class="sel-info">
+          <span class="sel-poster">🎞️</span>
+          <div>
+            <div class="sel-title" id="selTitle">—</div>
+            <div class="sel-meta"  id="selMeta">—</div>
+          </div>
+        </div>
+        <button class="btn-clear" onclick="clearMovie()">✕ Change movie</button>
+      </div>
+
+      <!-- Review input panel -->
+      <div class="review-panel">
+        <div class="panel-tabs">
+          <button class="ptab active" data-tab="text"  onclick="switchTab('text')">📝 Text Review</button>
+          <button class="ptab"        data-tab="video" onclick="switchTab('video')">🎥 Video Review</button>
+        </div>
+
+        <div id="textTab" class="ptab-content active">
+          <textarea id="reviewText" rows="4"
+            placeholder="Write your movie review here… e.g. 'This movie was absolutely brilliant! The acting was superb and the storyline kept me hooked throughout.'"></textarea>
+          <div class="char-count"><span id="charCount">0</span> characters</div>
+        </div>
+
+        <div id="videoTab" class="ptab-content">
+          <div class="drop-zone" id="dropZone" onclick="document.getElementById('videoFile').click()">
+            <span class="dz-icon">📁</span>
+            <p class="dz-title">Drop your video review here</p>
+            <p class="dz-hint">MP4, AVI, MOV, MKV, WEBM · max 200 MB</p>
+            <input type="file" id="videoFile" accept="video/*" hidden onchange="handleFileSelect(event)" />
+          </div>
+          <div id="fileInfo" class="file-chip hidden"></div>
+        </div>
+
+        <button class="btn-analyze" id="submitBtn" onclick="submitReview()">
+          <span id="btnText">🔍 Analyze Review</span>
+          <span id="btnSpinner" class="spinner hidden"></span>
+        </button>
+      </div>
+
+      <!-- Alert -->
+      <div id="alertBanner" class="alert-bar hidden"></div>
+
+      <!-- Results -->
+      <div id="resultsSection" class="hidden">
+
+        <!-- Transcribed -->
+        <div id="transcribedCard" class="result-block hidden">
+          <div class="block-title">📝 Transcribed Audio</div>
+          <p id="transcribedText" class="transcribed"></p>
+        </div>
+
+        <!-- 3 metric cards -->
+        <div class="metrics-row">
+          <div class="metric-card" id="cardSentiment">
+            <div class="mc-icon" id="sentimentIcon">😊</div>
+            <div class="mc-label">Sentiment</div>
+            <div class="mc-value" id="sentimentLabel">—</div>
+            <div class="mc-bar-wrap"><div class="mc-bar" id="sentimentBar"></div></div>
+            <div class="mc-conf"  id="sentimentConf"></div>
+          </div>
+          <div class="metric-card" id="cardSarcasm">
+            <div class="mc-icon">🙃</div>
+            <div class="mc-label">Sarcasm</div>
+            <div class="mc-value" id="sarcasmLabel">—</div>
+            <div class="mc-bar-wrap"><div class="mc-bar" id="sarcasmBar"></div></div>
+            <div class="mc-conf"  id="sarcasmConf"></div>
+          </div>
+          <div class="metric-card" id="cardHarsh">
+            <div class="mc-icon">🚨</div>
+            <div class="mc-label">Harsh Comment</div>
+            <div class="mc-value" id="harshLabel">—</div>
+            <div class="mc-bar-wrap"><div class="mc-bar" id="harshBar"></div></div>
+            <div class="mc-conf"  id="harshConf"></div>
+          </div>
+        </div>
+
+        <!-- Bottom row: model comparison + pie chart -->
+        <div class="bottom-row">
+          <div class="result-block flex-2">
+            <div class="block-title">📊 Model Comparison</div>
+            <div class="model-compare">
+              <div class="model-col">
+                <div class="model-name cnn-color">CNN</div>
+                <div id="cnnMetrics" class="mlist"></div>
+              </div>
+              <div class="model-divider"></div>
+              <div class="model-col">
+                <div class="model-name rnn-color">RNN (BiLSTM)</div>
+                <div id="rnnMetrics" class="mlist"></div>
+              </div>
+            </div>
+            <canvas id="metricsChart" height="100"></canvas>
+          </div>
+
+          <div class="result-block flex-1">
+            <div class="block-title">📈 Session Distribution</div>
+            <canvas id="sentimentChart"></canvas>
+            <div class="session-stats">
+              <span class="ss-pos">✅ <span id="ssPos">0</span> Positive</span>
+              <span class="ss-neg">❌ <span id="ssNeg">0</span> Negative</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recommendations -->
+        <div class="result-block">
+          <div class="block-title" id="recsTitle">🎬 Recommendations</div>
+          <div class="recs-row" id="recsList"></div>
+        </div>
+
+      </div><!-- /results -->
+    </div><!-- /content -->
+  </div><!-- /app-body -->
+</div><!-- /appScreen -->
+
+<script src="app.js"></script>
+</body>
+</html>
